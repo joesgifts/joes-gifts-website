@@ -5,3 +5,94 @@
 <section class="section" id="about"><div class="container"><h2 class="section-title">About the application</h2><p class="lead">Our internal research workflow uses the Google Ads API to retrieve available historical keyword statistics and geographic targeting information, organizing them into reports for authorized business research and planning.</p><div class="cards"><article class="card"><div class="number">01 / RESEARCH</div><h3>Keyword demand</h3><p>Compare historical keyword search-volume estimates across service categories and locations.</p></article><article class="card"><div class="number">02 / ANALYSIS</div><h3>Advertising metrics</h3><p>Review available bid estimates and advertiser competition indicators to understand market conditions.</p></article><article class="card"><div class="number">03 / REPORTING</div><h3>Local market evaluation</h3><p>Organize findings by city and service category to support internal business decisions.</p></article></div></div></section>
 <section class="section alt"><div class="container split"><div><h2 class="section-title">Built for internal use</h2><p>Our research application is operated by Joe's Gifts LLC. It is not a public keyword-research platform, and we do not offer visitors a login or self-service access through this website.</p><p>This website provides information about the application and our policies. The application is independent and is not sponsored or endorsed by Google.</p></div><div class="note"><h3>Transparency and contact</h3><p>Questions about the application, privacy, or our published policies can be sent to <a href="mailto:joesgifts@pm.me">joesgifts@pm.me</a>.</p><p><a href="privacy-policy.html">Read our Privacy Policy</a> or <a href="terms-of-service.html">Terms of Service</a>.</p></div></div></section></main>
 <footer class="site-footer"><div class="container foot"><div><strong>Joe's Gifts LLC</strong><p>Internal keyword research and market analysis</p><p>© 2026 Joe's Gifts LLC. All rights reserved.</p></div><div class="foot-links"><a href="index.html">Home</a><a href="privacy-policy.html">Privacy</a><a href="terms-of-service.html">Terms</a><a href="mailto:joesgifts@pm.me">Contact</a></div></div></footer></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Merry Christmas</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+    }
+
+    #playButton {
+      width: 130px;
+      height: 130px;
+      border: none;
+      border-radius: 50%;
+      background: #176b3a;
+      color: white;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 20px #0003;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    #playButton:hover {
+      transform: scale(1.05);
+      background: #12562e;
+    }
+
+    #playButton svg {
+      width: 52px;
+      height: 52px;
+      fill: currentColor;
+    }
+
+    #pauseIcon {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <button id="playButton" aria-label="Play audio">
+    <svg id="playIcon" viewBox="0 0 24 24">
+      <path d="M7 3v18l15-9z"/>
+    </svg>
+
+    <svg id="pauseIcon" viewBox="0 0 24 24">
+      <path d="M6 4h4v16H6z M14 4h4v16h-4z"/>
+    </svg>
+  </button>
+
+  <audio id="audio" src="christmas.mp3" preload="none"></audio>
+
+  <script>
+    const audio = document.getElementById("audio");
+    const button = document.getElementById("playButton");
+    const playIcon = document.getElementById("playIcon");
+    const pauseIcon = document.getElementById("pauseIcon");
+
+    function updateButton(playing) {
+      playIcon.style.display = playing ? "none" : "block";
+      pauseIcon.style.display = playing ? "block" : "none";
+      button.setAttribute("aria-label", playing ? "Pause audio" : "Play audio");
+    }
+
+    button.addEventListener("click", async () => {
+      if (audio.paused) {
+        try {
+          await audio.play();
+        } catch (error) {
+          console.error("Unable to play audio", error);
+        }
+      } else {
+        audio.pause();
+      }
+    });
+
+    audio.addEventListener("play", () => updateButton(true));
+    audio.addEventListener("pause", () => updateButton(false));
+    audio.addEventListener("ended", () => updateButton(false));
+  </script>
+</body>
+</html>
