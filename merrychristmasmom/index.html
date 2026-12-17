@@ -57,21 +57,14 @@ ol { padding: 0; margin: 0; list-style: none; display: grid; gap: 8px; }
   background: #672e36; overflow-wrap: anywhere;
 }
 .track[aria-current=true] { background: #315b41; color: #ffe2a0; }
-.download {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 10px 12px; border-radius: 10px; background: #276046;
-  color: white; text-decoration: none; font-size: 14px; font-weight: 600;
-}
-.download:hover { background: #397a55; }
-.download:focus-visible { outline: 3px solid #ffe2a0; outline-offset: 3px; }
 .number { opacity: .7; min-width: 22px; }
-#downloadAll {
-  width: 100%; height: auto; padding: 13px 16px; border-radius: 10px;
-  background: #f1cd78; color: #382313; font-weight: 700; margin: 0 0 12px;
+.repeat-wrap { display: flex; justify-content: center; margin: -4px 0 14px; }
+#repeatPlaylist {
+  width: auto; height: auto; display: inline-flex; gap: 8px; align-items: center;
+  border-radius: 24px; padding: 9px 16px; border: 1px solid #b99656;
+  background: #286044; color: #fff4dc; font-size: 14px; font-weight: 600;
 }
-#downloadAll:disabled { opacity: .65; cursor: wait; }
-#downloadStatus { font-size: 14px; color: #e3cfae; }
-#downloadStatus:empty { display: none; }
+#repeatPlaylist[aria-pressed="true"] { background: #f1cd78; color: #382313; }
 #error { color: #ffc1af; font-size: 14px; }
 #error:empty { display: none; }
 [hidden] { display: none !important; }
@@ -97,10 +90,14 @@ ol { padding: 0; margin: 0; list-style: none; display: grid; gap: 8px; }
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h3v14h-3zM5 5v14l10-7z"/></svg>
     </button>
   </div>
+  <div class="repeat-wrap">
+    <button id="repeatPlaylist" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H7a5 5 0 0 0-5 5v2h2v-2a3 3 0 0 1 3-3zm10 10H7v-3l-4 4 4 4v-3h10a5 5 0 0 0 5-5v-2h-2v2a3 3 0 0 1-3 3z"/></svg>
+      <span id="repeatLabel">Repeat: Off</span>
+    </button>
+  </div>
   <p id="error" role="alert"></p>
   <h2>Tracks</h2>
-  <button id="downloadAll" type="button">Download All MP3s (.zip)</button>
-  <p id="downloadStatus" role="status" aria-live="polite"></p>
   <ol id="tracks"></ol>
   <audio id="audio" preload="metadata"></audio>
 </main>
@@ -130,6 +127,12 @@ const error = document.getElementById("error");
 const list = document.getElementById("tracks");
 let index = 0;
 let request = 0;
+let repeatPlaylist = false;
+document.getElementById("repeatPlaylist").addEventListener("click", () => {
+  repeatPlaylist = !repeatPlaylist;
+  document.getElementById("repeatPlaylist").setAttribute("aria-pressed", String(repeatPlaylist));
+  document.getElementById("repeatLabel").textContent = repeatPlaylist ? "Repeat: On" : "Repeat: Off";
+});
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -196,13 +199,7 @@ playlist.forEach((track, i) => {
     if (i === index) play();
     else selectTrack(i, true);
   });
-  const download = document.createElement("a");
-  download.className = "download";
-  download.href = "./" + encodeURIComponent(track.file);
-  download.download = track.file;
-  download.textContent = "Download";
-  download.setAttribute("aria-label", "Download " + track.title);
-  li.append(button, download);
+  li.append(button);
   list.append(li);
 });
 
@@ -218,8 +215,9 @@ document.getElementById("prev").addEventListener("click", () => {
 // Continue through the playlist after each track finishes.
 audio.addEventListener("ended", () => {
   if (index + 1 < playlist.length) {
-    selectTrack(index + 1, false);
-    play();
+    selectTrack(index + 1, true);
+  } else if (repeatPlaylist && playlist.length) {
+    selectTrack(0, true);
   } else {
     updateControls();
   }
@@ -240,98 +238,6 @@ audio.addEventListener("timeupdate", updateTime);
 audio.addEventListener("loadedmetadata", updateTime);
 seek.addEventListener("input", () => {
   if (Number.isFinite(audio.duration)) audio.currentTime = Number(seek.value) / 100 * audio.duration;
-});
-
-// Create a standard, uncompressed ZIP locally. No external library is needed.
-const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-function crc32(bytes) {
-  let crc = 0xFFFFFFFF;
-  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
-  return (crc ^ 0xFFFFFFFF) >>> 0;
-}
-function makeZip(files) {
-  if (files.length > 65535) throw new Error("Too many files for this ZIP format.");
-  const local = [], central = [];
-  let offset = 0, centralSize = 0;
-  const encoder = new TextEncoder();
-  for (const file of files) {
-    const name = encoder.encode(file.name);
-    const size = file.bytes.byteLength;
-    if (name.length > 65535 || size > 0xFFFFFFFF || offset + size + name.length + 30 > 0xFFFFFFFF)
-      throw new Error("Files are too large for this ZIP format.");
-    const crc = crc32(file.bytes);
-    const lh = new Uint8Array(30 + name.length);
-    const l = new DataView(lh.buffer);
-    l.setUint32(0, 0x04034b50, true);
-    l.setUint16(4, 20, true);
-    l.setUint16(6, 0x0800, true);
-    l.setUint16(12, 0x0021, true);
-    l.setUint32(14, crc, true);
-    l.setUint32(18, size, true);
-    l.setUint32(22, size, true);
-    l.setUint16(26, name.length, true);
-    lh.set(name, 30);
-    const ch = new Uint8Array(46 + name.length);
-    const c = new DataView(ch.buffer);
-    c.setUint32(0, 0x02014b50, true);
-    c.setUint16(4, 20, true);
-    c.setUint16(6, 20, true);
-    c.setUint16(8, 0x0800, true);
-    c.setUint16(14, 0x0021, true);
-    c.setUint32(16, crc, true);
-    c.setUint32(20, size, true);
-    c.setUint32(24, size, true);
-    c.setUint16(28, name.length, true);
-    c.setUint32(42, offset, true);
-    ch.set(name, 46);
-    local.push(lh, file.bytes);
-    central.push(ch);
-    offset += lh.length + size;
-    centralSize += ch.length;
-  }
-  if (offset + centralSize > 0xFFFFFFFF) throw new Error("ZIP is too large.");
-  const end = new Uint8Array(22);
-  const e = new DataView(end.buffer);
-  e.setUint32(0, 0x06054b50, true);
-  e.setUint16(8, files.length, true);
-  e.setUint16(10, files.length, true);
-  e.setUint32(12, centralSize, true);
-  e.setUint32(16, offset, true);
-  return new Blob([...local, ...central, end], { type: "application/zip" });
-}
-const downloadAll = document.getElementById("downloadAll");
-const downloadStatus = document.getElementById("downloadStatus");
-downloadAll.disabled = !playlist.length;
-downloadAll.addEventListener("click", async () => {
-  downloadAll.disabled = true;
-  const files = [];
-  try {
-    for (let i = 0; i < playlist.length; i++) {
-      downloadStatus.textContent = "Preparing file " + (i + 1) + " of " + playlist.length + "...";
-      const name = playlist[i].file;
-      const response = await fetch("./" + encodeURIComponent(name));
-      if (!response.ok) throw new Error("Could not fetch " + name);
-      files.push({ name, bytes: new Uint8Array(await response.arrayBuffer()) });
-    }
-    downloadStatus.textContent = "Creating ZIP...";
-    const url = URL.createObjectURL(makeZip(files));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "joes-gifts-playlist.zip";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    downloadStatus.textContent = "ZIP ready. Your download should begin shortly.";
-  } catch (err) {
-    downloadStatus.textContent = "Download failed. Check that every MP3 is uploaded and try again.";
-  } finally {
-    downloadAll.disabled = !playlist.length;
-  }
 });
 
 if (playlist.length) selectTrack(0, false);
